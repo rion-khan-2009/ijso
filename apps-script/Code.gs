@@ -25,7 +25,8 @@ function mail(to,sub,body){const text=body+'\n\nThank You from IJSO Candy World\
  const html=text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\n/g,'<br>');
  for(const r of relays()){try{if(relayCall(r,{action:'send',to:to,subject:sub,html:html,name:'IJSO Candy World'}).ok)return}catch(e){}}
  throw Error('Daily email limit reached on all accounts')}
-function doPost(e){const L=LockService.getScriptLock();try{L.waitLock(20000);return out({ok:true,data:run(JSON.parse(e.postData.contents))})}catch(x){return out({ok:false,error:x.message})}finally{L.releaseLock()}}
+const READS=['public','list','stats','quota','board','me','daily','review'];
+function doPost(e){const L=LockService.getScriptLock();try{const q=JSON.parse(e.postData.contents);if(!READS.includes(q.action))L.waitLock(20000);return out({ok:true,data:run(q)})}catch(x){return out({ok:false,error:x.message})}finally{L.releaseLock()}}
 const out=o=>ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 function run(q){const a=q.action;
  if(a=='public'){const pubd=n=>rows(n).filter(x=>x.status=='published');return{levels:pubd('Levels'),events:pubd('Events').filter(e=>new Date(e.end)>=new Date()),settings:rows('Settings').filter(x=>x.key!='relay'),questions:pubd('Questions').map(x=>({id:x.id,subject:x.subject,level:x.level,question:x.question,a:x.a,b:x.b,c:x.c,d:x.d,author:x.author})),content:pubd('Content')}}
@@ -71,6 +72,10 @@ function run(q){const a=q.action;
    put('Students',u)}
   return{answer:'ABCD'.indexOf(x.answer),explanation:x.explanation}}
  if(a=='buy'){const u=student(),price=PRICES[q.item];if(price===undefined||rows('Candy').some(x=>x.studentId==u.id&&x.type=='purchase'&&x.item==q.item))throw Error('Item unavailable');if(+u.candies<price)throw Error('Not enough candies');u.candies=+u.candies-price;put('Students',u);candy(u,'purchase',q.item,-price);return{user:pub(u)}}
+ if(a=='chest'){const u=student(),m=String(q.map),l=Math.floor(q.level),item=m+' level '+l;
+  if(!/^problems-(physics|chemistry|biology)$/.test(m)||l<5||l%5||(JSON.parse(u.progress||'{}')[m]||0)<l)throw Error('Pass this level first');
+  if(rows('Candy').some(x=>x.studentId==u.id&&x.type=='chest'&&x.item==item))throw Error('You already opened this box');
+  const n=(set('chest_bonus')||10)*boost();u.candies=+u.candies+n;put('Students',u);candy(u,'chest',item,n);return{user:pub(u),gain:n}}
  if(a=='report'){const u=student();limit('p'+u.id);add('Reports',{id:uid(),studentId:u.id,questionId:q.qid,note:String(q.note).slice(0,500),date:now(),status:'open'});return 1}
  if(a=='review'){const u=student(),last={};rows('Attempts').filter(x=>x.studentId==u.id).forEach(x=>last[x.questionId]=x);
   return live().filter(x=>last[x.id]&&!+last[x.id].correct&&Date.now()-new Date(last[x.id].date)>2*864e5).slice(0,10).map(view)}
