@@ -91,11 +91,11 @@ function run(q){const a=q.action;
  if(a=='list'){need(q.sheet);return rows(q.sheet).map(pub)}
  if(a=='save'){need(q.sheet);if(['Logs','Results','Attempts','Candy'].includes(q.sheet))throw Error('Read only');
   const d=q.row,old=rows(q.sheet).find(x=>x.id==d.id),o=Object.assign({},old,d,{id:old?old.id:uid(),salt:old&&old.salt,hash:old&&old.hash});
-  if(q.sheet=='Questions'&&o.status=='published'&&!String(o.author).trim())throw Error('Author is required');
+  
   if(q.sheet=='Admins'&&d.password){o.salt=uid();o.hash=hash(d.password,o.salt)}
   old?put(q.sheet,o):add(q.sheet,o);if(q.sheet=='Students'&&old&&+o.candies!=+old.candies)candy(o,'admin','Changed by '+me.email,+o.candies-+old.candies);log(q.sheet+' '+o.id);return 1}
  if(a=='remove'){need(q.sheet);if(q.sheet=='Logs'||q.id==me.id)throw Error('Not allowed');const o=rows(q.sheet).find(x=>x.id==q.id);if(o)ss().getSheetByName(q.sheet).deleteRow(o._r);log(q.sheet+' '+q.id);return 1}
- if(a=='bulk'){need('Questions');const v=q.list.map(x=>{if(!x.question||!x.a||!x.b||!x.c||!x.d||!/^[ABCD]$/.test(x.answer)||!x.author)throw Error('Invalid question: '+x.question);return line('Questions',Object.assign(x,{id:uid(),status:'published'}))});
+ if(a=='bulk'){need('Questions');const v=q.list.map(x=>{if(!x.question||!x.a||!x.b||!x.c||!x.d||!/^[ABCD]$/.test(x.answer))throw Error('Invalid question: '+x.question);return line('Questions',Object.assign(x,{id:uid(),status:'published'}))});
   if(!v.length)throw Error('No questions');const s=ss().getSheetByName('Questions');s.getRange(s.getLastRow()+1,1,v.length,v[0].length).setValues(v);log(v.length+' questions');return v.length}
  if(a=='mail'){need('mail');const list=q.to?q.to.split(',').map(s=>s.trim()):rows('Students').filter(u=>u.status=='active').map(u=>u.email);
   let n=0;for(const t of list){try{mail(t,q.subject,q.body);n++}catch(x){log('Failed '+t+': '+x.message)}}log(n+' of '+list.length+' emails: '+q.subject);return n}

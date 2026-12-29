@@ -15,7 +15,7 @@ github.com → New repository → uploading an existing file → zip খুল�
 app.netlify.com → Add new project → Import an existing project → GitHub → repo বাছুন → Build command খালি, Publish directory `.` → Deploy।
 ## ৫. পরীক্ষা
 - সাইটে Sign Up করুন: শিটে সারি ও ইমেইল আসে কিনা দেখুন।
-- /admin-panel/login এ ঢুকে Bulk import দিয়ে প্রশ্ন দিন, তারপর সাইট রিফ্রেশ করুন।
+- /system-3212/admin-panel/login এ ঢুকে Bulk import দিয়ে প্রশ্ন দিন, তারপর সাইট রিফ্রেশ করুন।
 - নতুন অ্যাডমিন: Admins → Add new। role: super, question, student বা email।
 - Content ট্যাবে type: theory বা formula, status: published।
 - কোড বদলালে Deploy → Manage deployments → Edit → New version।
