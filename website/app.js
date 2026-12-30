@@ -15,8 +15,16 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const get=k=>localStorage.getItem(k),token=()=>get('ijso-token');
 let bonus=0,content=[],sheet={};
 const _bal=balance;balance=()=>token()?bonus-spent():_bal();
-const _buy=buy;buy=(id,by)=>{if(!_buy(id,by))return false;if(token()){const t=shop.log[shop.log.length-1];bonus-=t.price;t.price=0;stash();hud();api({action:'buy',token:token(),item:id}).then(sync).catch(async e=>{alert(e.message);sync(await api({action:'me',token:token()}));render()})}return true};
-const sync=d=>{bonus=+d.user.candies||0;if(d.ledger){shop.log=d.ledger.filter(x=>x.type=='purchase').map(x=>({id:x.item,price:0}));stash()}const g=JSON.parse(d.user.progress||'{}');for(const k in g)progress[k]=Math.max(progress[k]||0,g[k]);save();return d};
+const _buy=buy;buy=(id,by)=>{if(!_buy(id,by))return false;if(token()){const t=shop.log[shop.log.length-1];bonus-=t.price;t.price=0;stash();hud();write('ijso-bal',bonus);send({action:'buy',item:id})}return true};
+const read=(k,v)=>{try{return JSON.parse(localStorage.getItem(k))??v}catch(e){return v}},write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let queue=read('ijso-q',[]),solved=new Set(read('ijso-solved',[])),rate=1,sending=false;bonus=read('ijso-bal',0);
+const send=item=>{queue.push({...item,token:token()});write('ijso-q',queue);flush()};
+async function flush(){if(sending||!queue.length)return;sending=true;
+ while(queue.length){try{const d=await api(queue[0],1);queue.shift();write('ijso-q',queue);if(d.user&&!queue.length)sync(d)}
+  catch(e){if(e instanceof TypeError||e instanceof SyntaxError||/lock|timed out|too many times/i.test(e.message)){sending=false;return setTimeout(flush,8000)}queue.shift();write('ijso-q',queue);alert(e.message)}}
+ sending=false;if(token())api({action:'me',token:token()},1).then(d=>{if(!queue.length){sync(d);hud()}}).catch(()=>{})}
+const earn=id=>{if(token()){if(solved.has(id))return alert('You already earned the candy for this question.');solved.add(id);bonus+=rate;write('ijso-solved',[...solved]);write('ijso-bal',bonus);hud()}fly()};
+const sync=d=>{if(queue.length)return d;bonus=+d.user.candies||0;write('ijso-bal',bonus);if(d.solved){solved=new Set(d.solved);write('ijso-solved',d.solved)}if(d.ledger){shop.log=d.ledger.filter(x=>x.type=='purchase').map(x=>({id:x.item,price:0}));stash()}const g=JSON.parse(d.user.progress||'{}');for(const k in g)progress[k]=Math.max(progress[k]||0,g[k]);save();return d};
 const auth=mode=>{shut();location.hash=mode=='in'?'signin':'signup'};
 document.head.insertAdjacentHTML('beforeend',`<style>.auth{max-width:420px;margin:12px auto;background:#fff;border-radius:28px;padding:22px;box-shadow:0 12px 36px #6b46c122;text-align:left}.auth h2{text-align:center;margin:4px 0 14px}.tabs{display:flex;background:#f3ecfb;border-radius:99px;padding:5px;margin-bottom:16px}.tabs a{flex:1;text-align:center;padding:10px;border-radius:99px;text-decoration:none;color:inherit;font-weight:700}.tabs a.on{background:#ffb3d1}.auth label{display:block;font-weight:700;margin:12px 4px 4px}.auth input:not([type=checkbox]){width:100%;box-sizing:border-box;font:inherit;padding:13px 16px;border:2px solid #dfcdf3;border-radius:16px;background:#fdfbff;color:inherit}.auth input:focus{outline:3px solid #a9d8ff}.auth .main{display:block;width:100%;margin:20px 0 8px;font-size:1.15em}.links{text-align:center}.links a,.links button{display:inline-block;margin:8px;background:none;border:0;font:inherit;color:#6b46c1;text-decoration:underline;cursor:pointer}.modal .btn{margin:6px}#hud{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.spin{display:inline-block;width:1em;height:1em;border:3px solid #6b46c144;border-top-color:#6b46c1;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:8px}@keyframes sp{to{transform:rotate(360deg)}}</style>`);
 const busy=(b,t)=>{b.disabled=true;b.innerHTML=`<span class="spin"></span>${t}`};
@@ -48,11 +56,11 @@ async function account(){
  <h3>Candy history</h3>${d.ledger.slice(-8).reverse().map(x=>`<div class="rowc"><span>${esc(x.item)}<br><small>${esc(x.type)}</small></span><b style="color:${x.amount<0?'#d93a55':'#21855a'}">${x.amount>0?'+':''}${x.amount}</b></div>`).join('')||'<p>No transactions yet</p>'}
  <button class="btn" id="ed">Edit profile</button> <button class="btn" id="lb">Leaderboard</button> <button class="btn" id="so">Sign out</button>`);
  $('#lb').onclick=board;$('#ed').onclick=()=>ask('Update your lab card!',field('name','text','Full name',u.name)+field('age','number','Age',u.age)+field('country','text','Country',u.country),'Save',async v=>{await api({action:'profile',token:token(),...v});account()});
- $('#cl').onclick=()=>shut();$('#so').onclick=()=>{['ijso-token','ijso-progress','ijso-best','ijso-got','ijso-shop'].forEach(k=>localStorage.removeItem(k));location.reload()};
+ $('#cl').onclick=()=>shut();$('#so').onclick=()=>{['ijso-token','ijso-progress','ijso-best','ijso-got','ijso-shop','ijso-bal','ijso-solved','ijso-q'].forEach(k=>localStorage.removeItem(k));location.reload()};
  }catch(x){if(/sign in again|unavailable/i.test(x.message)){localStorage.removeItem('ijso-token');auth('in')}else alert('Could not load your profile. Please try again.')}
 }
 const _hud=hud;hud=()=>{_hud();const b=document.createElement('button');b.className='btn';b.textContent=token()?'My account':'Sign in';b.onclick=account;$('#hud').prepend(b);[['Daily',()=>play('daily','daily')],['Review',()=>play('review','review')]].forEach(([t,f])=>{const x=document.createElement('button');x.className='btn';x.textContent=t;x.onclick=f;$('#hud').prepend(x)})};
-const _exam=exam;let sent=false;
+const _exam=exam;let sent=false,lastKey='';
 exam=function(l=lv){
  if(!token()&&get('ijso-used')){auth('up');return}
  if(l!==lv){let x;try{x=JSON.parse(get('ijso-bio'+l))}catch(e){}for(const q of BANK[l-1]){const k=x?.k?.[q[4]];if(k){q[2]=k[0];q[3]=k[1]}}}
@@ -65,27 +73,31 @@ exam=function(l=lv){
  else if(first&&(Q[ex.i][4]||!old_)){old_?.parentNode.remove();(first.closest('.q')||first.parentNode).insertAdjacentHTML('beforeend',by(Q[ex.i]))}
  const big=app.querySelector('.stars.big');if(big&&!big.firstElementChild)[...big.textContent].forEach((c,n)=>{if(c=='★')setTimeout(()=>tune([784+n*196,1175+n*196],.07),n*450+600)});
  if(big&&!big.firstElementChild)big.innerHTML=[...big.textContent].map((c,n)=>`<span style="animation-delay:${n*.45}s">${c}</span>`).join('');
+ const card=first?.closest('.q'),key=l+':'+ex.i;if(card&&!ex.end){card.style.animation='none';if(key!==lastKey&&card.animate&&!matchMedia('(prefers-reduced-motion:reduce)').matches)card.animate([{opacity:0,transform:'translateX(80px) rotate(2deg)'},{opacity:1,transform:'none'}],{duration:400,easing:'cubic-bezier(.3,1.4,.5,1)'});lastKey=key}
  if(!ex.end){sent=false;const q=Q[ex.i],go=$('#go');if(!go||!q)return;
   if(token()&&q[4]){const r=document.createElement('button');r.className='btn';r.textContent='Report question';r.onclick=()=>ask('What looks wrong?',field('note','text','Describe the problem'),'Send report',async v=>{await api({action:'report',token:token(),qid:q[4],...v});shut()});app.append(r)}
   const old=go.onclick;
-  if(ex.a[ex.i]===undefined)go.onclick=async()=>{if(ex.sel===undefined)return;if(!q[4])return alert('Questions are still loading. Please wait a moment and try again.');const label=go.innerHTML;busy(go,'Submitting…');app.querySelectorAll('.opt').forEach(o=>o.disabled=true);try{const d=await api({action:'check',token:token(),qid:q[4],chosen:ex.sel});q[2]=d.answer;q[3]=esc(d.explanation);(ex.k=ex.k||{})[q[4]]=[q[2],q[3]];const ok=ex.sel==q[2];old();if(ok){ding();fly()}else tune([330,262,196],.16)}catch(e){go.disabled=false;go.innerHTML=label;app.querySelectorAll('.opt').forEach(o=>o.disabled=false);alert(e.message)}};
+  if(ex.a[ex.i]===undefined)go.onclick=()=>{if(ex.sel===undefined)return;if(!q[4])return alert('Questions are still loading. Please wait a moment.');const sel=ex.sel;old();if(token())send({action:'check',qid:q[4],chosen:sel});if(sel==q[2]){navigator.vibrate?.([40,40,60]);earn(q[4])}else tune([330,262,196],.16)};
   return}
  if(sent)return;sent=true;localStorage.setItem('ijso-used','1');
- if(token())api({action:'finish',token:token(),subject:sub,level:l%100}).then(sync).catch(e=>alert(e.message));
+ if(token())send({action:'finish',subject:sub,level:l%100});
 };
 async function play(action,mode){
  if(!token())return auth('up');
  let list;try{list=await api({action,token:token()})}catch(e){return alert(e.message)}
  let i=0;const next=()=>{const q=list[i];if(!q){modal(`${guide(list.length?'All done. Well played!':'Nothing to practise right now.')}<button class="btn" id="cl">Close</button>`);$('#cl').onclick=()=>shut();api({action:'me',token:token()}).then(d=>{sync(d);hud()});return}
   modal(`<h3>${esc(q.question)}</h3>${['a','b','c','d'].map((k,n)=>`<p><button class="btn pk" data-n="${n}">${esc(q[k])}</button></p>`).join('')}<div id="fb" aria-live="polite"></div><p class="by"><small>Question prepared by: ${esc(q.author||'Team Agrodut X Team QSCP')}</small></p><button class="btn" id="cl">Close</button>`);$('#cl').onclick=()=>shut();
-  document.querySelectorAll('.pk').forEach(b=>b.onclick=async()=>{document.querySelectorAll('.pk').forEach(x=>x.disabled=true);$('#fb').innerHTML='<p><span class="spin"></span>Submitting…</p>';const d=await api({action:'check',token:token(),qid:q.id,chosen:+b.dataset.n,mode});$('#fb').innerHTML=`<p><b>${d.answer==b.dataset.n?'Correct!':'Not quite. Answer: '+esc(q['abcd'[d.answer]])}</b><br>${esc(d.explanation)}</p><button class="btn" id="nx">Next</button>`;$('#nx').onclick=()=>{i++;next()};if(d.answer==b.dataset.n){ding();fly()}else tune([330,262,196],.16)})};next();
+  document.querySelectorAll('.pk').forEach(b=>b.onclick=()=>{document.querySelectorAll('.pk').forEach(x=>x.disabled=true);const ok=+b.dataset.n==q.answer;$('#fb').innerHTML=`<p><b>${ok?'Correct!':'Not quite. Answer: '+esc(q['abcd'[q.answer]])}</b><br>${esc(q.explanation)}</p><button class="btn" id="nx">Next</button>`;$('#nx').onclick=()=>{i++;next()};send({action:'check',qid:q.id,chosen:+b.dataset.n,mode});if(ok){navigator.vibrate?.([40,40,60]);ding();earn(q.id)}else tune([330,262,196],.16)})};next();
 }
 const _level=level;level=(k,n)=>{_level(k,n);const c=content.find(x=>x.type==k&&+x.level==n),box=$('.empty');if(c&&box){const next=$('#next');box.innerHTML=`<h2>${esc(c.title)}</h2><p style="white-space:pre-line;text-align:left">${esc(c.body)}</p><p><small>Written by: ${esc(c.author)}</small></p>`;if(next)box.append(next)}};
-api({action:'public'},1).then(d=>{content=d.content;
+const apply=d=>{content=d.content;rate=(+(d.settings.find(x=>x.key=='candy_per_correct')||{}).value||1)*Math.max(1,...d.events.filter(e=>new Date(e.start)<=new Date()).map(e=>+e.multiplier||1));
  d.settings.forEach(x=>{const k=String(x.key).replace('subject_','');if(k!=x.key&&subjects[k])subjects[k][0]=esc(x.value)});
  const maps={};d.levels.sort((a,b)=>a.level-b.level).forEach(x=>(maps[x.map]=maps[x.map]||[]).push(x));
  for(const m in maps){const s=m.split('-')[1];if(s)TOPICS[s]=maps[m].map(x=>[esc(x.group),[esc(x.name)]]);else if(rooms[m])rooms[m].count=maps[m].length}
- const ev=d.events.find(e=>new Date(e.start)<=new Date());if(ev)setTimeout(()=>{if(!$('.modal')){modal(`<h2>${esc(ev.title)}</h2><p>${esc(ev.message)}</p><button class="btn" id="cl">Close</button>`);$('#cl').onclick=()=>shut()}},2500);const g={};d.questions.forEach(x=>{const i=(x.subject=='physics'?200:x.subject=='chemistry'?100:0)+ +x.level;(g[i]=g[i]||[]).push([esc(x.question),[x.a,x.b,x.c,x.d].map(esc),-1,'',x.id,x.author])});for(const i in g){BANK[i-1]=g[i];sheet[i]=1}render()}).catch(()=>{});
+ const ev=d.events.find(e=>new Date(e.start)<=new Date());if(ev)setTimeout(()=>{if(!$('.modal')){modal(`<h2>${esc(ev.title)}</h2><p>${esc(ev.message)}</p><button class="btn" id="cl">Close</button>`);$('#cl').onclick=()=>shut()}},2500);const g={};d.questions.forEach(x=>{const i=(x.subject=='physics'?200:x.subject=='chemistry'?100:0)+ +x.level;(g[i]=g[i]||[]).push([esc(x.question),[x.a,x.b,x.c,x.d].map(esc),'ABCD'.indexOf(x.answer),esc(x.explanation),x.id,x.author])});for(const i in g){BANK[i-1]=g[i];sheet[i]=1}if(!$('.opt'))render()};
+const cached=read('ijso-data',null);if(cached)apply(cached);
+const load=()=>api({action:'public'},!!cached||!location.hash.startsWith('#level')).then(d=>{write('ijso-data',d);apply(d)}).catch(()=>setTimeout(load,8000));load();
+addEventListener('online',flush);setTimeout(flush,1000);
 if(token())api({action:'me',token:token()},1).then(d=>{sync(d);hud()}).catch(()=>{});
 else if(!get('ijso-seen')){localStorage.setItem('ijso-seen','1');setTimeout(()=>auth('up'),1200)}
 const _r=render;render=()=>{const h=location.hash;if(h=='#signin'||h=='#signup'){if(!$('#af'))authPage()}else _r()};
@@ -163,6 +175,16 @@ const _levels=levels;levels=(key,room,sub)=>{_levels(key,room,sub);
 document.head.insertAdjacentHTML('beforeend',`<style>.map{position:relative}.walker{position:absolute;width:62px;pointer-events:none;z-index:3}.walker svg{width:100%;height:auto;animation:bob 2.5s ease-in-out infinite}.walking svg{animation:step .35s ease-in-out infinite alternate}
 .chest{position:absolute!important;left:auto!important;right:6%;top:50%;transform:translateY(-50%);width:66px;padding:4px;border:0;background:none;cursor:pointer;z-index:2}.chest svg{width:100%;filter:grayscale(.7)}.chest.ready svg,.chest.open svg{filter:none}.chest.ready svg{animation:shake 1.4s ease-in-out infinite}.chest.open .lid{transform:translateY(-8px) rotate(-14deg);transform-origin:8px 20px}
 @keyframes step{from{transform:rotate(-9deg)}to{transform:rotate(9deg) translateY(-7px)}}@keyframes shake{0%,60%,100%{transform:rotate(0)}70%,90%{transform:rotate(-10deg) scale(1.08)}80%{transform:rotate(10deg) scale(1.08)}}</style>`);
+let installer;addEventListener('beforeinstallprompt',e=>{e.preventDefault();installer=e;hud()});
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone,apple=/iphone|ipad/i.test(navigator.userAgent);
+const _h2=hud;hud=()=>{_h2();if(standalone||!(installer||apple))return;const b=document.createElement('button');b.className='btn';b.textContent='Install';b.onclick=async()=>{if(!installer)return alert('In Safari, tap Share, then Add to Home Screen.');installer.prompt();await installer.userChoice;installer=null;hud()};$('#hud').prepend(b)};
+ICONS.Install='M12 3v12m-5-5l5 5 5-5M5 20h14';
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+document.head.insertAdjacentHTML('beforeend',`<style>#hud{top:0;padding:calc(6px + env(safe-area-inset-top,0px)) 6px 8px;gap:6px;flex-wrap:nowrap;justify-content:safe center;align-items:center;overflow-x:auto;background:#fff5fbf5;backdrop-filter:blur(10px);border-bottom:3px solid #ffd0e3;border-radius:0 0 22px 22px;z-index:20}#hud .btn{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;margin:0;padding:5px 9px;min-width:50px;font-size:.68rem;line-height:1.1;white-space:nowrap;border-radius:16px;box-shadow:0 3px 0 #dc85b0}#hud .ic{margin:0;width:20px;height:20px}#hud b{flex:none;font-size:1rem;padding:2px 9px}</style>`);
+try{if(!sessionStorage.getItem('splash')){sessionStorage.setItem('splash','1');
+ document.head.insertAdjacentHTML('beforeend',`<style>#splash{position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:linear-gradient(165deg,#d4efff,#eee6ff 45%,#ffe3f1);transition:opacity .5s,transform .5s}#splash svg{width:170px;height:auto;animation:pop .7s cubic-bezier(.3,1.6,.5,1),bob 1.6s .7s ease-in-out infinite}#splash h1{animation:rise .6s .3s both;margin:12px}#splash.go{opacity:0;transform:scale(1.15);pointer-events:none}</style>`);
+ document.body.insertAdjacentHTML('beforeend',`<div id="splash">${dress()}<h1>IJSO Candy World</h1><span class="dots"><i></i><i></i><i></i></span></div>`);
+ const sp=document.getElementById('splash'),end=()=>{sp.classList.add('go');setTimeout(()=>sp.remove(),600)};sp.onclick=end;setTimeout(end,1700)}}catch(e){}
 render();
 hud();
 })();
