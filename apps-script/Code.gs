@@ -2,9 +2,10 @@
 function START_HERE(){typeof seed=='function'?seed():setup();console.log('Done. Now deploy a New version.')}
 const T={Students:'id,name,email,age,country,salt,hash,status,candies,progress,points,created,lastDay,streak,parent',Settings:'id,key,value',Questions:'id,subject,chapter,level,question,a,b,c,d,answer,explanation,author,status',Content:'id,type,level,title,body,author,status',Results:'id,studentId,subject,level,right,total,stars,date',Admins:'id,email,role,salt,hash,perms',Levels:'id,map,level,name,group,status',Events:'id,title,message,multiplier,start,end,status',Reports:'id,studentId,questionId,note,date,status',Attempts:'id,studentId,questionId,chosen,correct,mode,date',Logs:'id,admin,action,detail,date'};
 T.Candy='id,studentId,type,item,amount,balance,date';
+T.Topics='id,subject,title,summary,author,order,status';T.TopicParts='id,topicId,part,data';
 const PRICES={"pink": 8, "blue": 8, "purple": 10, "green": 10, "royal": 20, "fest": 18, "round": 3, "pinkg": 5, "purpg": 5, "big": 9, "sneak": 4, "pinks": 4, "blues": 6, "gold": 15, "tiny": 6, "grad": 12, "party": 7, "pack": 7, "bow": 4, "badge": 5, "gown": 22, "wiz": 15, "beret": 5, "wizh": 9};
 const candy_=(u,type,item,amount)=>add('Candy',{id:uid(),studentId:u.id,type:type,item:item,amount:amount,balance:+u.candies,date:now()});
-const ROLES={super:['Students','Questions','Content','Results','Admins','Logs','Settings','Levels','Events','Reports','Candy','mail'],question:['Questions','Content','Levels','Reports'],student:['Students','Results','Candy'],email:['mail']};
+const ROLES={super:['Students','Questions','Content','Results','Admins','Logs','Settings','Levels','Events','Reports','Candy','Topics','mail'],question:['Questions','Content','Topics','Levels','Reports'],student:['Students','Results','Candy'],email:['mail']};
 const ss=()=>SpreadsheetApp.getActive(), now=()=>new Date().toISOString(), uid=()=>Utilities.getUuid();
 function setup(){for(const n in T){const s=ss().getSheetByName(n)||ss().insertSheet(n);const h=T[n].split(',');s.getRange(1,1,1,h.length).setValues([h])}
  try{if(!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()=='archive'))ScriptApp.newTrigger('archive').timeBased().everyWeeks(1).create();}catch(e){console.log(e.message)}
@@ -37,11 +38,11 @@ function mail(to,sub,body){const text=body+'\n\nThank You from IJSO Candy World\
  const html=text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\n/g,'<br>');
  for(const r of relays()){try{if(relayCall(r,{action:'send',to:to,subject:sub,html:html,name:'IJSO Candy World'}).ok)return}catch(e){}}
  throw Error('Daily email limit reached on all accounts')}
-const READS=['public','list','stats','quota','board','me','daily','review'];
+const READS=['public','topic','list','stats','quota','board','me','daily','review'];
 function doPost(e){const L=LockService.getScriptLock();try{const q=JSON.parse(e.postData.contents);if(!READS.includes(q.action))L.waitLock(20000);return out({ok:true,data:run(q)})}catch(x){return out({ok:false,error:x.message})}finally{L.releaseLock()}}
 const out=o=>ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 function run(q){const a=q.action;
- if(a=='public'){const pubd=n=>rows(n).filter(x=>x.status=='published');return{levels:pubd('Levels'),events:pubd('Events').filter(e=>new Date(e.end)>=new Date()),settings:rows('Settings').filter(x=>x.key!='relay'),questions:pubd('Questions').map(x=>({id:x.id,subject:x.subject,level:x.level,answer:x.answer,explanation:x.explanation,question:x.question,a:x.a,b:x.b,c:x.c,d:x.d,author:x.author})),content:pubd('Content')}}
+ if(a=='public'){const pubd=n=>rows(n).filter(x=>x.status=='published');return{topics:pubd('Topics'),levels:pubd('Levels'),events:pubd('Events').filter(e=>new Date(e.end)>=new Date()),settings:rows('Settings').filter(x=>x.key!='relay'),questions:pubd('Questions').map(x=>({id:x.id,subject:x.subject,level:x.level,answer:x.answer,explanation:x.explanation,question:x.question,a:x.a,b:x.b,c:x.c,d:x.d,author:x.author})),content:pubd('Content')}}
  const enter=u=>({token:session({kind:'s',id:u.id}),user:pub(u)});
  const fresh=(email,name,pw)=>{const salt=uid(),u={id:uid(),name:name,email:email,salt:salt,hash:hash(pw,salt),status:'active',candies:0,parent:'',progress:'{}',points:0,created:now(),streak:0};add('Students',u);return u};
  const sendCode=u=>{limit('v'+u.email);const code=String(parseInt(uid().slice(0,8),16)%900000+100000);CacheService.getScriptCache().put('v'+u.email,code,600);mail(u.parent||u.email,u.parent?'Parental consent for IJSO Candy World':'Verify your email',(u.parent?'Your child '+u.name+' wants to join. Share this code only if you agree: ':'Your code: ')+code);return{verify:true,parent:!!u.parent}};
@@ -57,6 +58,7 @@ function run(q){const a=q.action;
  if(a=='board'){if(!rows('Settings').some(x=>x.key=='leaderboard'&&x.value=='published'))throw Error('The leaderboard is not published yet');
   return rows('Students').filter(u=>u.status=='active').sort((x,y)=>y.points-x.points).slice(0,20).map(u=>({name:u.name,country:u.country,points:u.points}))}
  if(a=='profile'){const id=who(q.token,'s').id,u=rows('Students').find(x=>x.id==id);if(!u||!String(q.name).trim())throw Error('Name is required');u.name=q.name;u.age=q.age;u.country=q.country;put('Students',u);return{user:pub(u)}}
+ if(a=='topic'){if(!rows('Topics').some(x=>x.id==q.id&&x.status=='published'))throw Error('Topic not available');return rows('TopicParts').filter(x=>x.topicId==q.id).sort((x,y)=>x.part-y.part).map(x=>String(x.data).slice(1)).join('')}
  if(a=='signup'){const email=String(q.email).trim().toLowerCase();
   if(!/^\S+@\S+\.\S+$/.test(email)||!q.name||String(q.password).length<8)throw Error('Enter a name, valid email and 8+ character password');
   if(rows('Students').some(u=>u.email==email))throw Error('This email is already registered');
@@ -106,13 +108,17 @@ function run(q){const a=q.action;
  const log=d=>add('Logs',{id:uid(),admin:me.email,action:a,detail:d,date:now()});
  if(a=='stats'){const s=rows('Students'),r=rows('Results'),acc=l=>{const n=l.reduce((t,x)=>t+ +x.total,0);return n?Math.round(l.reduce((t,x)=>t+ +x.right,0)*100/n)+'%':'-'};
   return{Students:s.length,Active:s.filter(x=>x.status=='active').length,Questions:rows('Questions').length,Examinations:r.length,'Average accuracy':acc(r),week:[...Array(7)].map((_,i)=>{const d=new Date(Date.now()-(6-i)*864e5).toISOString().slice(0,10);return[d.slice(5),s.filter(x=>x.created&&new Date(x.created).toISOString().slice(0,10)==d).length]}),'Biology accuracy':acc(r.filter(x=>x.subject=='biology')),'Chemistry accuracy':acc(r.filter(x=>x.subject=='chemistry'))}}
+ const dropParts=id=>rows('TopicParts').filter(x=>x.topicId==id).reverse().forEach(x=>ss().getSheetByName('TopicParts').deleteRow(x._r));
+ if(a=='topicSave'){need('Topics');const d=q.row,old=rows('Topics').find(x=>x.id==d.id),o=Object.assign({},old,d,{id:old?old.id:uid()});
+  if(!/^(physics|chemistry|biology)$/.test(o.subject)||!String(o.title).trim())throw Error('Subject and title are required');
+  old?put('Topics',o):add('Topics',o);if(q.html){dropParts(o.id);for(let i=0;i*40000<q.html.length;i++)add('TopicParts',{id:uid(),topicId:o.id,part:i,data:'~'+q.html.slice(i*40000,(i+1)*40000)})}log('Topic '+o.title);return 1}
  if(a=='list'){need(q.sheet);return rows(q.sheet).map(pub)}
  if(a=='save'){need(q.sheet);if(['Logs','Results','Attempts','Candy'].includes(q.sheet))throw Error('Read only');
   const d=q.row,old=rows(q.sheet).find(x=>x.id==d.id),o=Object.assign({},old,d,{id:old?old.id:uid(),salt:old&&old.salt,hash:old&&old.hash});
   
   if(q.sheet=='Admins'&&d.password){o.salt=uid();o.hash=hash(d.password,o.salt)}
   old?put(q.sheet,o):add(q.sheet,o);if(q.sheet=='Students'&&old&&+o.candies!=+old.candies)candy_(o,'admin','Changed by '+me.email,+o.candies-+old.candies);log(q.sheet+' '+o.id);return 1}
- if(a=='remove'){need(q.sheet);if(q.sheet=='Logs'||q.id==me.id)throw Error('Not allowed');const o=rows(q.sheet).find(x=>x.id==q.id);if(o)ss().getSheetByName(q.sheet).deleteRow(o._r);log(q.sheet+' '+q.id);return 1}
+ if(a=='remove'){need(q.sheet);if(q.sheet=='Logs'||q.id==me.id)throw Error('Not allowed');const o=rows(q.sheet).find(x=>x.id==q.id);if(o)ss().getSheetByName(q.sheet).deleteRow(o._r);if(q.sheet=='Topics')rows('TopicParts').filter(x=>x.topicId==q.id).reverse().forEach(x=>ss().getSheetByName('TopicParts').deleteRow(x._r));log(q.sheet+' '+q.id);return 1}
  if(a=='bulk'){need('Questions');const norm=v=>String(v).toLowerCase().replace(/\s+/g,' ').trim(),key=x=>norm(x.question)+'|'+[x.a,x.b,x.c,x.d].map(norm).sort().join('|');
   const have=new Set(rows('Questions').map(key)),v=[],skipped=[];
   q.list.forEach((x,i)=>{if(!x.question||!x.a||!x.b||!x.c||!x.d||!/^[ABCD]$/.test(x.answer))throw Error('Invalid question number '+(i+1));const k=key(x);if(have.has(k))return skipped.push((i+1)+'. '+x.question);have.add(k);v.push(line('Questions',Object.assign(x,{id:uid(),status:'published'})))});

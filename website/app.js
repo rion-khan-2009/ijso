@@ -1,7 +1,7 @@
 (()=>{
 window.alert=m=>{document.getElementById('toast')?.remove();document.body.insertAdjacentHTML('beforeend','<div id="toast" role="alert"><i></i><span></span></div>');const t=document.getElementById('toast');t.lastChild.textContent=m;t.onclick=()=>t.remove();setTimeout(()=>t.remove(),5000)};
 document.head.insertAdjacentHTML('beforeend','<style>#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1000;display:flex;gap:12px;align-items:center;width:max-content;max-width:90vw;padding:14px 20px;border-radius:20px;background:#fff;color:#4b2f7a;font-weight:700;border:3px solid #ffb3d1;box-shadow:0 14px 36px #6b46c144;animation:tin .5s cubic-bezier(.3,1.6,.5,1)}#toast i{flex:none;width:18px;height:18px;border-radius:50%;background:conic-gradient(#ff8fbb,#ffe27a,#a9d8ff,#ff8fbb);animation:tsp 2s linear infinite}@keyframes tin{from{opacity:0;margin-bottom:-60px}}@keyframes tsp{to{transform:rotate(360deg)}}</style>');
-let tapped,tapAt=0,waits=0,timer;
+let topics,tapped,tapAt=0,waits=0,timer;
 addEventListener('click',e=>{const b=e.target.closest('button,a.btn');if(b){tapped=b;tapAt=Date.now()}},true);
 const LINES=['Mixing the magic potion…','Professor Bones is checking his notes…','Counting your candies…','Waking up the atoms…'];
 const loader=on=>{waits+=on?1:-1;clearTimeout(timer);let o=document.getElementById('cw');
@@ -90,7 +90,7 @@ async function play(action,mode){
   document.querySelectorAll('.pk').forEach(b=>b.onclick=()=>{document.querySelectorAll('.pk').forEach(x=>x.disabled=true);const ok=+b.dataset.n==q.answer;$('#fb').innerHTML=`<p><b>${ok?'Correct!':'Not quite. Answer: '+esc(q['abcd'[q.answer]])}</b><br>${esc(q.explanation)}</p><button class="btn" id="nx">Next</button>`;$('#nx').onclick=()=>{i++;next()};send({action:'check',qid:q.id,chosen:+b.dataset.n,mode});if(ok){navigator.vibrate?.([40,40,60]);ding();earn(q.id)}else tune([330,262,196],.16)})};next();
 }
 const _level=level;level=(k,n)=>{_level(k,n);const c=content.find(x=>x.type==k&&+x.level==n),box=$('.empty');if(c&&box){const next=$('#next');box.innerHTML=`<h2>${esc(c.title)}</h2><p style="white-space:pre-line;text-align:left">${esc(c.body)}</p><p><small>Written by: ${esc(c.author)}</small></p>`;if(next)box.append(next)}};
-const apply=d=>{content=d.content;rate=(+(d.settings.find(x=>x.key=='candy_per_correct')||{}).value||1)*Math.max(1,...d.events.filter(e=>new Date(e.start)<=new Date()).map(e=>+e.multiplier||1));
+const apply=d=>{content=d.content;topics=d.topics||[];if(location.hash.startsWith('#theory'))setTimeout(theory);rate=(+(d.settings.find(x=>x.key=='candy_per_correct')||{}).value||1)*Math.max(1,...d.events.filter(e=>new Date(e.start)<=new Date()).map(e=>+e.multiplier||1));
  d.settings.forEach(x=>{const k=String(x.key).replace('subject_','');if(k!=x.key&&subjects[k])subjects[k][0]=esc(x.value)});
  const maps={};d.levels.sort((a,b)=>a.level-b.level).forEach(x=>(maps[x.map]=maps[x.map]||[]).push(x));
  for(const m in maps){const s=m.split('-')[1];if(s)TOPICS[s]=maps[m].map(x=>[esc(x.group),[esc(x.name)]]);else if(rooms[m])rooms[m].count=maps[m].length}
@@ -185,6 +185,25 @@ try{if(!sessionStorage.getItem('splash')){sessionStorage.setItem('splash','1');
  document.head.insertAdjacentHTML('beforeend',`<style>#splash{position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:linear-gradient(165deg,#d4efff,#eee6ff 45%,#ffe3f1);transition:opacity .5s,transform .5s}#splash svg{width:170px;height:auto;animation:pop .7s cubic-bezier(.3,1.6,.5,1),bob 1.6s .7s ease-in-out infinite}#splash h1{animation:rise .6s .3s both;margin:12px}#splash.go{opacity:0;transform:scale(1.15);pointer-events:none}</style>`);
  document.body.insertAdjacentHTML('beforeend',`<div id="splash">${dress()}<h1>IJSO Candy World</h1><span class="dots"><i></i><i></i><i></i></span></div>`);
  const sp=document.getElementById('splash'),end=()=>{sp.classList.add('go');setTimeout(()=>sp.remove(),600)};sp.onclick=end;setTimeout(end,1700)}}catch(e){}
+const SUB={physics:['Physics','#d6ebff','<circle cx="24" cy="24" r="5" fill="#ff8fbb"/><g fill="none" stroke="#4b2f7a" stroke-width="2.5"><ellipse cx="24" cy="24" rx="21" ry="8"/><ellipse cx="24" cy="24" rx="21" ry="8" transform="rotate(60 24 24)"/><ellipse cx="24" cy="24" rx="21" ry="8" transform="rotate(120 24 24)"/></g>'],
+chemistry:['Chemistry','#ffe0ee','<path d="M19 6h10v12l11 20q2 6-4 6H12q-6 0-4-6l11-20z" fill="#fff" stroke="#4b2f7a" stroke-width="2.5"/><path d="M14 30h20l5 9q1 2-3 2H12q-4 0-2-3z" fill="#59e0b0"/><circle cx="22" cy="35" r="3" fill="#fff"/>'],
+biology:['Biology','#dbf7e6','<path d="M8 40C6 18 20 6 42 6c0 24-12 38-34 34z" fill="#6fd99b" stroke="#4b2f7a" stroke-width="2.5"/><path d="M8 42L32 16M18 31l-1-9M25 23h9" fill="none" stroke="#4b2f7a" stroke-width="2.5" stroke-linecap="round"/>']};
+const pic=k=>`<svg viewBox="0 0 48 48" aria-hidden="true">${SUB[k][2]}</svg>`;
+async function theory(){const h=location.hash;if(!h.startsWith('#theory'))return;const[,key,id]=h.slice(1).split('-');
+ const list=k=>(topics||[]).filter(t=>t.subject==k).sort((a,b)=>a.order-b.order);
+ if(!SUB[key]){app.innerHTML=`<a class="btn" href="#home">‹ Home</a><h2 class="tk">Theory Kingdom</h2>${guide('Pick a science, explorer! Which world shall we open today?')}<div class="subs">${Object.keys(SUB).map((k,i)=>`<a href="#theory-${k}" style="--c:${SUB[k][1]};animation-delay:${i*.12}s">${pic(k)}<b>${SUB[k][0]}</b><small>${topics?list(k).length+' topic(s)':'Loading…'}</small></a>`).join('')}</div>`;return}
+ const t=(topics||[]).find(x=>x.id==id);
+ if(!t){const l=list(key);app.innerHTML=`<a class="btn" href="#theory">‹ Subjects</a><div class="subs one"><div style="--c:${SUB[key][1]}">${pic(key)}<b>${SUB[key][0]}</b></div></div>${!topics?'<p class="tk"><span class="spin"></span>Loading topics…</p>':l.length?l.map((x,i)=>`<a class="topic" href="#theory-${key}-${x.id}" style="animation-delay:${i*.08}s"><i>${i+1}</i><span><b>${esc(x.title)}</b><small>${esc(x.summary)}</small></span></a>`).join(''):guide('This shelf is still empty. New adventures are coming soon!')}`;return}
+ app.innerHTML=`<a class="btn" href="#theory-${key}">‹ ${SUB[key][0]}</a> <button class="btn" id="full">Full screen</button><h2 class="tk">${esc(t.title)}</h2><div id="reader"><p class="tk"><span class="spin"></span>Opening your lesson…</p></div><p class="by"><small>Prepared by: ${esc(t.author||'Team Agrodut X Team QSCP')}</small></p>`;
+ $('#full').onclick=()=>$('#reader').requestFullscreen?.();
+ try{const k='ijso-topic-'+id;let html=read(k,null);try{html=await api({action:'topic',id},1);write(k,html)}catch(e){if(html===null)throw e}
+  if(location.hash!==h)return;const box=$('#reader');if(!html){box.innerHTML='<p class="tk">This lesson has no pages yet.</p>';return}
+  const f=document.createElement('iframe');f.sandbox='allow-scripts';f.title=t.title;f.srcdoc=/<\w+[\s>]/.test(html)?html:`<body style="font:18px/1.7 system-ui;padding:20px;white-space:pre-wrap;color:#35235a">${esc(html)}`;box.replaceChildren(f)}
+ catch(e){const box=$('#reader');if(box)box.innerHTML=`<p class="tk">${esc(e.message)}</p>`}}
+const _r3=render;render=()=>{if(location.hash.startsWith('#theory'))theory();else _r3()};addEventListener('hashchange',theory);
+document.head.insertAdjacentHTML('beforeend',`<style>.tk{text-align:center}.subs{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;margin:16px 0}.subs>*{width:170px;padding:20px 12px;border-radius:32px;background:var(--c);border:4px solid #fff;box-shadow:0 10px 26px #6b46c133;text-align:center;text-decoration:none;color:#4b2f7a;animation:pop .5s both;transition:transform .25s}.subs a:hover{transform:translateY(-8px) rotate(-2deg)}.subs svg{width:82px;height:82px;display:block;margin:0 auto 8px;animation:bob 3s ease-in-out infinite}.subs b{display:block;font-size:1.3rem}
+.topic{display:flex;gap:14px;align-items:center;max-width:560px;margin:12px auto;padding:14px 18px;border-radius:24px;background:#fff;box-shadow:0 6px 0 #e3d3f7;text-decoration:none;color:#4b2f7a;animation:rise .45s both}.topic i{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;background:linear-gradient(135deg,#ffb3d1,#cdb8ff)}.topic b,.topic small{display:block}
+#reader{background:#fff;border-radius:24px;border:4px solid #e3d3f7;overflow:hidden;min-height:200px}#reader iframe{width:100%;height:82vh;border:0;display:block;background:#fff}</style>`);
 render();
 hud();
 })();
