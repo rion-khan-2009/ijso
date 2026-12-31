@@ -189,7 +189,7 @@ const SUB={physics:['Physics','#d6ebff','<circle cx="24" cy="24" r="5" fill="#ff
 chemistry:['Chemistry','#ffe0ee','<path d="M19 6h10v12l11 20q2 6-4 6H12q-6 0-4-6l11-20z" fill="#fff" stroke="#4b2f7a" stroke-width="2.5"/><path d="M14 30h20l5 9q1 2-3 2H12q-4 0-2-3z" fill="#59e0b0"/><circle cx="22" cy="35" r="3" fill="#fff"/>'],
 biology:['Biology','#dbf7e6','<path d="M8 40C6 18 20 6 42 6c0 24-12 38-34 34z" fill="#6fd99b" stroke="#4b2f7a" stroke-width="2.5"/><path d="M8 42L32 16M18 31l-1-9M25 23h9" fill="none" stroke="#4b2f7a" stroke-width="2.5" stroke-linecap="round"/>']};
 const pic=k=>`<svg viewBox="0 0 48 48" aria-hidden="true">${SUB[k][2]}</svg>`;
-async function theory(){const h=location.hash;if(!h.startsWith('#theory'))return;const[,key,id]=h.slice(1).split('-');
+async function theory(){const h=location.hash;if(!h.startsWith('#theory'))return;const[,key,...rest]=h.slice(1).split('-'),id=rest.join('-');
  const list=k=>(topics||[]).filter(t=>t.subject==k).sort((a,b)=>a.order-b.order);
  if(!SUB[key]){app.innerHTML=`<a class="btn" href="#home">‹ Home</a><h2 class="tk">Theory Kingdom</h2>${guide('Pick a science, explorer! Which world shall we open today?')}<div class="subs">${Object.keys(SUB).map((k,i)=>`<a href="#theory-${k}" style="--c:${SUB[k][1]};animation-delay:${i*.12}s">${pic(k)}<b>${SUB[k][0]}</b><small>${topics?list(k).length+' topic(s)':'Loading…'}</small></a>`).join('')}</div>`;return}
  const t=(topics||[]).find(x=>x.id==id);
